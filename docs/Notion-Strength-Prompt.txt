@@ -1,0 +1,27 @@
+On this Fitness Tracker page, create one new inline database named exactly Strength Sets. If it already exists, add only missing properties. Leave existing rows, other databases, and existing properties untouched. Do not create sample data. Each row represents one active set.
+
+Use the following exact names and types. Rename the default title property to Exercise. All numbers use ordinary number format.
+
+Exercise — Title
+Date — Date
+Session — Text
+Order — Number
+Set — Number
+Reps — Number
+Weight (lb) — Number
+Duration (s) — Number
+Session RPE — Number
+Session Feel — Text
+Source — Select with the options Garmin and Manual
+Garmin Set Key — Text
+Garmin Link — URL
+Notes — Text
+
+Add a formula property named Volume (lb) using prop("Reps") * prop("Weight (lb)"). Do not change the types of any columns listed above.
+
+Create three table views in this database.
+1. Training Log — sort Date descending, Session ascending, Order ascending. Show Date, Session, Exercise, Set, Reps, Weight (lb), Volume (lb), Duration (s), Session RPE, Session Feel, Notes and Source.
+2. Exercise History — group by Exercise if available, sort Date descending then Set ascending, and show reps and load.
+3. Manual History — filter Source equals Manual. Include Date, Session, Exercise, Set, Order, Reps, Weight (lb), Notes and Source.
+
+Keep Garmin Set Key and Garmin Link in the schema even if hidden in a view. Leave Garmin Set Key empty for manual entries. If a view or formula cannot be created, leave the base table intact and tell me what remains.

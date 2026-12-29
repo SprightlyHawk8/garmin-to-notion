@@ -4,6 +4,12 @@ on:
   schedule:
     - cron: '0 6 * * *'
   workflow_dispatch:
+    inputs:
+      mode:
+        description: Data to sync
+        type: choice
+        options: [all, strength]
+        default: all
 
 permissions:
   contents: read
@@ -48,12 +54,15 @@ jobs:
           NOTION_STEPS_DB_ID: ${{ secrets.NOTION_STEPS_DB_ID }}
           NOTION_SLEEP_DB_ID: ${{ secrets.NOTION_SLEEP_DB_ID }}
           NOTION_WORKOUTS_DB_ID: ${{ secrets.NOTION_WORKOUTS_DB_ID }}
+          NOTION_STRENGTH_DB_ID: ${{ secrets.NOTION_STRENGTH_DB_ID }}
+          GARMIN_STRENGTH_DAYS: ${{ vars.GARMIN_STRENGTH_DAYS || '30' }}
           NOTION_SUMMARY_DB_ID: ${{ secrets.NOTION_SUMMARY_DB_ID }}
           TIMEZONE: ${{ vars.TIMEZONE || 'UTC' }}
           GARMIN_DAYS_BACK: ${{ vars.GARMIN_DAYS_BACK || '30' }}
           GARMIN_ACTIVITIES_FETCH_LIMIT: ${{ vars.GARMIN_ACTIVITIES_FETCH_LIMIT || '1000' }}
+          SYNC_MODE: ${{ inputs.mode || 'all' }}
           PYTHONPATH: src
-        run: python -m garmin_to_notion all
+        run: python -m garmin_to_notion "$SYNC_MODE"
       - name: Persist refreshed session even if sync failed
         if: always() && steps.restore.outcome == 'success'
         env:

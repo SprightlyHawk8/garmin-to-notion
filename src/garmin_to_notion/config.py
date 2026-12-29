@@ -24,6 +24,8 @@ class Settings:
     timezone: ZoneInfo
     fetch_limit: int
     days_back: int
+    strength_db_id: str | None = None
+    strength_days: int = 30
 
     @property
     def has_all_db_ids(self) -> bool:
@@ -34,7 +36,7 @@ class Settings:
             self.steps_db_id,
             self.sleep_db_id,
             self.workouts_db_id,
-            self.summary_db_id,
+            self.summary_db_id, self.strength_db_id,
         ])
 
     def with_discovered_ids(self, discovered: dict[str, str]) -> Settings:
@@ -42,7 +44,7 @@ class Settings:
         overrides = {}
         for field in (
             "activities_db_id", "pr_db_id", "steps_db_id",
-            "sleep_db_id", "workouts_db_id", "summary_db_id",
+            "sleep_db_id", "workouts_db_id", "summary_db_id", "strength_db_id",
         ):
             current = getattr(self, field)
             if not current and field in discovered:
@@ -77,6 +79,8 @@ def load_settings() -> Settings:
         steps_db_id=os.getenv("NOTION_STEPS_DB_ID"),
         sleep_db_id=os.getenv("NOTION_SLEEP_DB_ID"),
         workouts_db_id=os.getenv("NOTION_WORKOUTS_DB_ID"),
+        strength_db_id=os.getenv("NOTION_STRENGTH_DB_ID"),
+        strength_days=max(1, int(os.getenv("GARMIN_STRENGTH_DAYS", "30"))),
         summary_db_id=os.getenv("NOTION_SUMMARY_DB_ID"),
         timezone=timezone,
         fetch_limit=int(os.getenv("GARMIN_ACTIVITIES_FETCH_LIMIT", "1000")),

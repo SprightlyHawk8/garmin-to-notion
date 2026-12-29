@@ -30,7 +30,7 @@ def main() -> None:
         "command",
         nargs="?",
         default="all",
-        choices=["all", "activities", "records", "steps", "sleep", "workouts", "summary", "cleanup"],
+        choices=["all", "activities", "records", "steps", "sleep", "workouts", "strength", "summary", "cleanup"],
         help="Which sync to run (default: all)",
     )
     parser.add_argument(
@@ -79,6 +79,7 @@ def main() -> None:
         return
 
     from garmin_to_notion.clients import init_clients
+    from garmin_to_notion.syncers.strength import sync_strength
     from garmin_to_notion.syncers.activities import sync_activities
     from garmin_to_notion.syncers.daily_steps import sync_daily_steps
     from garmin_to_notion.syncers.personal_records import sync_personal_records
@@ -88,12 +89,19 @@ def main() -> None:
 
     clients = init_clients(settings)
 
+    from functools import cache
+
+    @cache
+    def activities():
+        return clients.garmin.get_activities(0, settings.fetch_limit)
+
     sync_map = {
-        "activities": lambda: sync_activities(clients.garmin, clients.notion, settings),
+        "activities": lambda: sync_activities(clients.garmin, clients.notion, settings, activities()),
         "records": lambda: sync_personal_records(clients.garmin, clients.notion, settings),
         "steps": lambda: sync_daily_steps(clients.garmin, clients.notion, settings),
         "sleep": lambda: sync_sleep(clients.garmin, clients.notion, settings),
         "workouts": lambda: sync_workouts(clients.notion, settings),
+        "strength": lambda: sync_strength(clients.garmin, clients.notion, settings, activities()),
         "summary": lambda: sync_summary(clients.notion, settings),
     }
 
@@ -104,6 +112,7 @@ def main() -> None:
         "steps": settings.steps_db_id,
         "sleep": settings.sleep_db_id,
         "workouts": settings.workouts_db_id,
+        "strength": settings.strength_db_id,
         "summary": settings.summary_db_id,
     }
 
@@ -112,6 +121,10 @@ def main() -> None:
     failed = []
     for cmd in commands:
         if not db_check.get(cmd):
+            if cmd == "strength":
+                logger.warning("Strength Sets unavailable. Check sharing and database name or NOTION_STRENGTH_DB_ID.")
+                if args.command == "strength":
+                    sys.exit(1)
             logger.info("Skipping %s (no database ID configured)", cmd)
             continue
         try:

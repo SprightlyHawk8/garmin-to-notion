@@ -42,16 +42,16 @@ def _build_properties(activity: dict, settings: Settings) -> dict:
         "Type": {"select": {"name": activity_type}},
         "SubType": {"select": {"name": activity_subtype}},
         "Name": {"title": [{"text": {"content": activity_name}}]},
-        "Distance (km)": {"number": round(activity.get("distance", 0) / 1000, 2)},
+        "Distance (km)": {"number": round((activity.get("distance") or 0) / 1000, 2)},
         "Duration": {
             "rich_text": [
                 {"text": {"content": format_duration(activity.get("duration", 0))}}
             ]
         },
-        "Calories": {"number": round(activity.get("calories", 0))},
+        "Calories": {"number": round((activity.get("calories") or 0))},
         "Avg Pace": {
             "rich_text": [
-                {"text": {"content": format_pace(activity.get("averageSpeed", 0))}}
+                {"text": {"content": format_pace((activity.get("averageSpeed") or 0))}}
             ]
         },
         "Avg HR": {"number": round(activity.get("averageHR", 0) or 0)},
@@ -62,7 +62,7 @@ def _build_properties(activity: dict, settings: Settings) -> dict:
                 {
                     "text": {
                         "content": format_training_effect(
-                            activity.get("trainingEffectLabel", "Unknown")
+                            activity.get("trainingEffectLabel") or "Unknown"
                         )
                     }
                 }
@@ -74,7 +74,7 @@ def _build_properties(activity: dict, settings: Settings) -> dict:
                     "text": {
                         "content": format_effect_rich(
                             activity.get("aerobicTrainingEffect", 0) or 0,
-                            activity.get("aerobicTrainingEffectMessage", "Unknown"),
+                            activity.get("aerobicTrainingEffectMessage") or "Unknown",
                         )
                     }
                 }
@@ -86,7 +86,7 @@ def _build_properties(activity: dict, settings: Settings) -> dict:
                     "text": {
                         "content": format_effect_rich(
                             activity.get("anaerobicTrainingEffect", 0) or 0,
-                            activity.get("anaerobicTrainingEffectMessage", "Unknown"),
+                            activity.get("anaerobicTrainingEffectMessage") or "Unknown",
                         )
                     }
                 }
@@ -172,14 +172,14 @@ def _activity_needs_update(
 
         distance_changed = (
             props["Distance (km)"]["number"]
-            != round(new_activity.get("distance", 0) / 1000, 2)
+            != round((new_activity.get("distance") or 0) / 1000, 2)
         )
         calories_changed = (
-            props["Calories"]["number"] != round(new_activity.get("calories", 0))
+            props["Calories"]["number"] != round((new_activity.get("calories") or 0))
         )
         pace_changed = (
             props["Avg Pace"]["rich_text"][0]["text"]["content"]
-            != format_pace(new_activity.get("averageSpeed", 0))
+            != format_pace((new_activity.get("averageSpeed") or 0))
         )
         hr_changed = (
             props["Avg HR"]["number"] != round(new_activity.get("averageHR", 0) or 0)
@@ -198,9 +198,11 @@ def sync_activities(
     garmin: GarminClient,
     notion: NotionClient,
     settings: Settings,
+    activities=None,
 ) -> None:
     """Sync all Garmin activities to the Notion Activities database."""
-    activities = garmin.get_activities(0, settings.fetch_limit)
+    if activities is None:
+        activities = garmin.get_activities(0, settings.fetch_limit)
     logger.info("Fetched %d activities from Garmin", len(activities))
 
     created, updated, skipped = 0, 0, 0

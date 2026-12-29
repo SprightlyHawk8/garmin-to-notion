@@ -12,6 +12,7 @@ from notion_client import Client as NotionClient
 logger = logging.getLogger(__name__)
 
 EXPECTED_DATABASES = {
+    "Strength Sets": "strength_db_id",
     "Activities": "activities_db_id",
     "Personal Records": "pr_db_id",
     "Daily Steps": "steps_db_id",
@@ -23,9 +24,15 @@ EXPECTED_DATABASES = {
 
 def discover_databases(notion: NotionClient) -> dict[str, str]:
     """Search Notion for databases by name and return {field_name: db_id} mapping."""
-    results = notion.search(
-        filter={"property": "object", "value": "database"},
-    ).get("results", [])
+    results = []
+    options = {"filter": {"property": "object", "value": "database"}}
+    while True:
+        page = notion.search(**options)
+        results.extend(page["results"])
+        if not page.get("has_more"):
+            break
+        options["start_cursor"] = page["next_cursor"]
+    ambiguous = set()
 
     found: dict[str, str] = {}
     for db in results:
@@ -33,6 +40,11 @@ def discover_databases(notion: NotionClient) -> dict[str, str]:
         title = title_parts[0]["plain_text"] if title_parts else ""
         if title in EXPECTED_DATABASES:
             field = EXPECTED_DATABASES[title]
+            if field in found or field in ambiguous:
+                ambiguous.add(field)
+                found.pop(field, None)
+                logger.warning("Multiple databases named %s. Set the database ID explicitly.", title)
+                continue
             found[field] = db["id"]
             logger.debug("Discovered database '%s' -> %s", title, db["id"])
 
@@ -111,3 +123,5 @@ def fetch_all_pages(
         has_more = resp.get("has_more", False)
         cursor = resp.get("next_cursor")
     return pages
+
+
