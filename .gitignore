@@ -40,3 +40,7 @@ htmlcov/
 
 # Images (branding assets, not needed in repo)
 img/
+
+.venv-garmin/
+garmin_tokens.json
+oauth*_token.json

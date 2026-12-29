@@ -48,9 +48,7 @@ def main() -> None:
     setup_logging(level=logging.DEBUG if args.verbose else logging.INFO)
     logger = logging.getLogger(__name__)
 
-    # Cleanup and summary only need Notion, not Garmin
-    require_garmin = args.command not in ("cleanup", "summary")
-    settings = load_settings(require_garmin=require_garmin)
+    settings = load_settings()
 
     # Auto-discover database IDs from Notion if any are missing
     if not settings.has_all_db_ids:
@@ -111,6 +109,7 @@ def main() -> None:
 
     commands = list(sync_map.keys()) if args.command == "all" else [args.command]
 
+    failed = []
     for cmd in commands:
         if not db_check.get(cmd):
             logger.info("Skipping %s (no database ID configured)", cmd)
@@ -119,9 +118,13 @@ def main() -> None:
             logger.info("Starting %s sync...", cmd)
             sync_map[cmd]()
         except Exception as e:
-            logger.error("Error during %s sync: %s", cmd, e, exc_info=args.verbose)
+            failed.append(cmd)
+            logger.error("Error during %s sync (%s)", cmd, type(e).__name__, exc_info=args.verbose)
             if args.command != "all":
                 sys.exit(1)
+
+    if failed:
+        sys.exit("Failed syncs: " + ", ".join(failed))
 
 
 if __name__ == "__main__":

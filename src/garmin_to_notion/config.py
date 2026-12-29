@@ -14,8 +14,6 @@ load_dotenv()
 
 @dataclass(frozen=True)
 class Settings:
-    garmin_email: str
-    garmin_password: str
     notion_token: str
     activities_db_id: str | None
     pr_db_id: str | None
@@ -55,11 +53,9 @@ class Settings:
         return replace(self, **overrides)
 
 
-def load_settings(require_garmin: bool = True) -> Settings:
+def load_settings() -> Settings:
     """Load and validate all configuration from environment variables."""
     required = ["NOTION_TOKEN"]
-    if require_garmin:
-        required += ["GARMIN_EMAIL", "GARMIN_PASSWORD"]
 
     missing = [var for var in required if not os.getenv(var)]
     if missing:
@@ -75,8 +71,6 @@ def load_settings(require_garmin: bool = True) -> Settings:
         sys.exit(1)
 
     return Settings(
-        garmin_email=os.getenv("GARMIN_EMAIL", ""),
-        garmin_password=os.getenv("GARMIN_PASSWORD", ""),
         notion_token=os.environ["NOTION_TOKEN"],
         activities_db_id=os.getenv("NOTION_DB_ID"),
         pr_db_id=os.getenv("NOTION_PR_DB_ID"),
