@@ -1,0 +1,24 @@
+# Logging strength training
+
+## Upgrade an existing 2FA installation
+
+1. Open your Fitness Tracker parent page and paste the contents of docs/Notion-Strength-Prompt.txt into Notion AI. Verify that Strength Sets is an actual database, not a simple table or a view into Workouts. If the AI cannot build it, use the same property list to create it manually. Notes, Volume (lb), and the views are optional. Text means ordinary Notion text. Only Exercise uses the title type.
+2. Give your existing Notion integration access to Strength Sets via the parent page or the database's Connections menu. Keep a single database with that exact name. Alternatively set the Actions repository secret NOTION_STRENGTH_DB_ID to the database ID, not the view ID. The integration needs read, insert and update access.
+3. This archive contains the complete project based on the provided 2FA and Node 24 updates. Back up any uncommitted edits. Copy the extracted contents into the existing clone, including .github, keeping the existing .git directory. Review local changes before committing. If you customized your schedule, retain that cron expression. The included schedule is daily at 06:00 UTC.
+4. Commit and push to the default branch. Keep your existing three repository secrets. No new login is required if the session still works. Set TIMEZONE to America/Los_Angeles for California dates.
+5. Save a Strength activity with a few sets on the watch and sync it to Garmin Connect. Verify exercise names, reps and weights in Connect. Complete the post-workout self-evaluation if offered. Open GitHub Actions → Garmin to Notion Sync → Run workflow. Choose strength for a first test. Compare the imported sets and ratings to Connect. A second fresh run should report unchanged rows. Scheduled runs use all, including strength. If the database is unavailable, all skips strength with a warning. A strength-only run reports an error. A schema error lists exact columns to fix in the Run sync log.
+
+## How to enter past sessions
+
+In Strength Sets use one row per set, Source = Manual and an empty Garmin Set Key. Give each session a name and date. For example, three sets of eight at 135 lb should be three rows with Set 1, 2 and 3, each with Reps 8 and Weight (lb) 135. Order is the overall set position within that workout. Use consistent exercise names for useful grouping. No need to record rests. Use Notes for comments and corrections you want to retain.
+
+One summary row per old session in Workouts is optional if you want it counted in Activity Summary. Strength Sets rows do not count as entire workouts. The existing Workouts date and modality matching and duplicate cleanup behavior have not been changed.
+
+## Import details
+
+- Every sync looks back 30 local calendar days including today, within the latest GARMIN_ACTIVITIES_FETCH_LIMIT activities (default 1000). To backfill older Garmin sessions or pick up an older correction, temporarily increase the optional Actions variable GARMIN_STRENGTH_DAYS and then restore it. Large windows require extra requests. Local command with an existing local session and PYTHONPATH=src is python -m garmin_to_notion strength.
+- Session is the Garmin activity title. Order counts active sets across the session. Set restarts for each distinct exercise and continues if the exercise recurs. Rest intervals are skipped. If Garmin supplies only a category or no name, the row uses that category or Unidentified exercise. Correct it in Garmin Connect and sync again.
+- Weight is Garmin's recorded load in grams converted to pounds, rounded to two decimals. No doubling of dumbbell loads or added body mass. Zero remains zero and missing weight is blank. Timed sets can have no rep count. Volume is external load times reps.
+- Session RPE (perceived effort) and Session Feel describe the whole session and repeat on its rows. Compare one row per session for trends. Garmin's 0/25/50/75/100 feeling values map to Very weak through Very strong. Effort values over 10 through 100 are treated as tenths. If ratings cannot be retrieved, new rows leave those fields blank and existing ratings are retained. Nothing is inferred from heart rate.
+- Garmin Set Key is the activity ID plus active-set order. Repeated runs update changed Garmin fields and preserve Notes and other extra columns. Keep this key intact. A Manual row with an empty key is never matched. No set rows are deleted automatically. If you reorder, insert or remove sets in Garmin, verify notes still correspond to the intended positions and check the log for extra rows. A completely empty Garmin session also leaves old rows intact.
+- If a scheduled sync fails, check the failed section before reauthenticating. The session-saving step remains in place. The sync uses an unofficial Garmin library, and fields available can vary. The offline tests use simulated accounts.

@@ -1,5 +1,6 @@
 # Garmin to Notion
 
+See [Strength setup](STRENGTH.md) for individual exercises, sets, weights and session ratings.
 **Start with [the email verification setup](SETUP.md).**
 
 Sync your Garmin fitness data to beautiful Notion databases — activities, personal records, steps, sleep, workouts, and monthly summaries. Fully automated via GitHub Actions, daily at 06:00 UTC.
