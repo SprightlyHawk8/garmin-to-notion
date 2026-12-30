@@ -15,7 +15,6 @@ FIELDS = {
     "Duration (s)": "number", "Session RPE": "number", "Session Feel": "rich_text",
     "Source": "select", "Garmin Set Key": "rich_text", "Garmin Link": "url",
 }
-TYPES = {**FIELDS, "Set Time": "rich_text"}
 FEEL = {0: "Very weak", 25: "Weak", 50: "Normal", 75: "Strong", 100: "Very strong"}
 
 
@@ -91,7 +90,7 @@ def set_clock(item, activity, session):
             valid = [t for t in candidates if -5 <= (t - session).total_seconds() <= limit]
             if valid:
                 closest = min(valid, key=lambda t: abs(t - session))
-                return closest.astimezone(session.tzinfo).strftime("%H:%M:%S")
+                return closest.astimezone(session.tzinfo).isoformat(timespec="seconds")
         except (ValueError, TypeError, OverflowError, OSError):
             continue
     return None
@@ -112,7 +111,7 @@ def active_sets(payload, activity=None, session=None):
         grams = number(item.get("weight"))
         clock = set_clock(item, activity, session) if session is not None else None
         yield {
-            **({"Set Time": clock} if clock else {}),
+            **({"Date": clock} if clock else {}),
             "Exercise": name, "Order": order, "Set": counts[name],
             "Weight (lb)": round(grams / 453.59237, 2) if grams is not None else None,
             "Reps": number(item.get("repetitionCount")),
@@ -121,7 +120,7 @@ def active_sets(payload, activity=None, session=None):
 
 
 def prop(key, value):
-    kind = TYPES[key]
+    kind = FIELDS[key]
     if kind in ("rich_text", "title"):
         value = [{"text": {"content": value[:2000]}}] if value else []
     elif kind == "select":
@@ -134,8 +133,14 @@ def prop(key, value):
 def write(notion, db, existing, values):
     changes = {}
     for name, value in values.items():
-        if existing and get_prop(existing["properties"], name, TYPES[name]) == value:
-            continue
+        if existing:
+            old = get_prop(existing["properties"], name, FIELDS[name])
+            if old == value:
+                continue
+            if name == "Date" and old and "T" in old:
+                # Keep a known time when Garmin later omits the set timestamp.
+                if "T" not in value or datetime.fromisoformat(old) == datetime.fromisoformat(value):
+                    continue
         changes[name] = prop(name, value)
     if not changes:
         return "unchanged"
@@ -153,10 +158,10 @@ def write(notion, db, existing, values):
             time.sleep(2 ** (attempt + 1))
 
 
-def sync_one(garmin, notion, db, activity, date, totals, include_clock=False):
+def sync_one(garmin, notion, db, activity, date, totals):
     aid = str(activity["activityId"])
     link = "https://connect.garmin.com/modern/activity/" + aid
-    sets = list(active_sets(garmin.get_activity_exercise_sets(int(aid)), activity, date if include_clock else None))
+    sets = list(active_sets(garmin.get_activity_exercise_sets(int(aid)), activity, date))
     if not sets:
         logger.warning("No active sets for Garmin activity %s. Check the sets in Garmin Connect.", aid)
         return
@@ -181,10 +186,9 @@ def sync_one(garmin, notion, db, activity, date, totals, include_clock=False):
         if page and get_prop(page["properties"], "Source", "select") != "Garmin":
             totals["protected"] += 1
             continue
-        if include_clock:
-            totals["timed" if "Set Time" in row else "untimed"] += 1
+        totals["timed" if "Date" in row else "untimed"] += 1
         values = {
-            **row, **ratings, "Date": date.date().isoformat(),
+            "Date": date.date().isoformat(), **row, **ratings,
             "Session": activity.get("activityName") or "Strength Training",
             "Garmin Link": link, "Garmin Set Key": key, "Source": "Garmin",
         }
@@ -196,9 +200,6 @@ def sync_one(garmin, notion, db, activity, date, totals, include_clock=False):
 def sync_strength(garmin, notion, settings, activities=None):
     db = settings.strength_db_id
     schema = notion.databases.retrieve(database_id=db)["properties"]
-    include_clock = schema.get("Set Time", {}).get("type") == "rich_text"
-    if not include_clock:
-        logger.info("For individual start times, add Set Time as a Text property in Strength Sets.")
     invalid = [f"{name} ({kind})" for name, kind in FIELDS.items()
                if schema.get(name, {}).get("type") != kind]
     if invalid:
@@ -219,7 +220,7 @@ def sync_strength(garmin, notion, settings, activities=None):
             if date.date() < start:
                 continue
             seen.add(aid)
-            sync_one(garmin, notion, db, activity, date, totals, include_clock)
+            sync_one(garmin, notion, db, activity, date, totals)
         except Exception as error:
             logger.error("Strength activity %s failed (%s).", aid, type(error).__name__)
             totals["failed"] += 1
@@ -227,7 +228,6 @@ def sync_strength(garmin, notion, settings, activities=None):
                 break
     logger.info("Strength Sets: %d sessions, %d created, %d updated, %d unchanged, %d protected.",
                 len(seen), totals["created"], totals["updated"], totals["unchanged"], totals["protected"])
-    if include_clock:
-        logger.info("Set Time: %d reported starts, %d without a usable start.", totals["timed"], totals["untimed"])
+    logger.info("Set dates: %d reported starts, %d without a usable start.", totals["timed"], totals["untimed"])
     if totals["failed"]:
         raise RuntimeError("Some sessions failed. Retry after checking the logs.")
